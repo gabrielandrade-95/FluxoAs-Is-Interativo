@@ -1,0 +1,12 @@
+{
+  "name": "colheita-asis",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Uma noite na Colheita: fluxo AS-IS interativo para validação com o cliente. CITi · Discovery Enterprise.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "vercel dev",
+    "test": "node --test tests/*.test.js"
+  }
+}

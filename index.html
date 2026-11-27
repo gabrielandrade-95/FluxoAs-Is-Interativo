@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uma noite na Colheita · Fluxo AS-IS</title>
+<meta name="description" content="O fluxo atual da operação da Colheita Distribuidora, para validação com a equipe da Colheita. CITi · Discovery Enterprise.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+
+<div class="bg" aria-hidden="true">
+  <div class="bg__glow"></div>
+  <div class="bg__dots"></div>
+  <div class="bg__stars"></div>
+</div>
+
+<header class="top">
+  <span class="top__prog" id="prog" aria-hidden="true"></span>
+  <a class="brand" href="#inicio" aria-label="Início">
+    <img src="assets/citi.png" alt="CITi">
+    <span class="brand__sep"></span>
+    <span class="brand__txt">Colheita <span>·</span> Fluxo AS-IS</span>
+  </a>
+  <div class="top__right">
+    <span class="rascunho" id="rascunho" hidden title="Versão para validação interna. Troque RODADA para 'cliente' em dados.js antes de enviar ao Alex.">Rascunho · validação da equipe</span>
+    <span class="mini" id="mini" aria-hidden="true"><i></i><b id="miniHora">15:00</b><span id="miniBloco">Bloco 1</span></span>
+    <button class="leitor" id="leitorBtn" type="button">Quem está lendo?</button>
+  </div>
+</header>
+
+<main id="app">
+
+  <!-- ===== abertura ===== -->
+  <section class="hero" id="inicio">
+    <div class="hero__txt">
+      <p class="eyebrow">Discovery Enterprise · CITi × Colheita</p>
+      <h1 class="hero__title">Uma noite<b>na Colheita</b></h1>
+      <span class="bar"></span>
+      <p class="lede">Este é o caminho de um pedido hoje, da tabela de preços das 15h até o fechamento do mês. Montamos tudo a partir das <strong>entrevistas</strong> e das <strong>planilhas</strong> que vocês nos passaram.</p>
+      <p class="lede lede--ask">Queremos saber onde acertamos e onde <strong>não é bem assim</strong>.</p>
+      <div class="hero__cta">
+        <a class="cta" href="#como-ler">Começar pelas 15h
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+        </a>
+        <span class="fine">Leva uns 10 minutos.</span>
+      </div>
+    </div>
+    <figure class="hero__dial">
+      <svg class="dial" id="dialHero" viewBox="-240 -240 480 480" role="img" aria-label="Relógio da operação: os quatro blocos do dia e o horário em que todos os pedidos já chegaram, 3h."></svg>
+      <figcaption class="dial__cap" id="heroCap"><b>3h</b> · todos os pedidos já estão no grupo</figcaption>
+    </figure>
+  </section>
+
+  <!-- ===== como ler ===== -->
+  <section class="ler" id="como-ler">
+    <div class="sec-head" data-rev>
+      <p class="eyebrow">Antes de começar</p>
+      <h2 class="h2">Como ler <b>este fluxo</b></h2>
+    </div>
+    <div class="ler__grid" data-rev>
+      <ul class="ler__status" id="legStatus"></ul>
+      <div class="ler__side">
+        <div class="ler__box">
+          <h3>Cada fato diz de onde veio</h3>
+          <p><span class="src src--fala">Entrevista</span> é o que alguém contou. <span class="src src--dado">Planilha</span> é o que os números mostram.</p>
+          <p>Quando os dois não batem, marcamos como <b class="t-contra">versões diferentes</b>.</p>
+        </div>
+        <div class="ler__box">
+          <h3>Em cada etapa, sua opinião</h3>
+          <p>Toque em <b class="t-ok">Faz sentido</b> ou <b class="t-prob">Não é bem assim</b>. Se não for, conte como é na prática.</p>
+        </div>
+      </div>
+    </div>
+    <div class="dores" data-rev>
+      <h3>As dores que mapeamos</h3>
+      <ol class="dores__list" id="legDores"></ol>
+    </div>
+  </section>
+
+  <!-- ===== a noite ===== -->
+  <section class="noite" id="noite" aria-label="O fluxo etapa por etapa">
+    <aside class="painel" aria-hidden="true">
+      <div class="painel__in">
+        <svg class="dial dial--sm" id="dialNoite" viewBox="-240 -240 480 480"></svg>
+        <div class="painel__bloco">
+          <span class="painel__n" id="pnN">01</span>
+          <div>
+            <b id="pnTitulo">Preços e pedidos</b>
+            <span id="pnFaixa">15h até 1h30</span>
+          </div>
+        </div>
+        <p class="painel__quem" id="pnQuem"></p>
+        <div class="painel__prog">
+          <span id="pnProg">Você avaliou 0 de 0 etapas</span>
+          <i><b id="pnBar"></b></i>
+        </div>
+      </div>
+    </aside>
+    <div class="trilho" id="trilho"></div>
+  </section>
+
+  <!-- ===== vazamentos ===== -->
+  <section class="vaza" id="vazamentos">
+    <div class="sec-head" data-rev>
+      <p class="eyebrow">Efeitos colaterais</p>
+      <h2 class="h2">Por onde <b>o dinheiro escapa</b></h2>
+      <p class="sec-lede">As setas pontilhadas do fluxo: o que uma etapa deixa de passar e só aparece mais tarde, em outro lugar.</p>
+    </div>
+    <div class="vaza__map" data-rev>
+      <svg id="vazaSvg" viewBox="0 0 1000 300" role="img" aria-labelledby="vazaDesc"><desc id="vazaDesc">Cinco vazamentos entre os blocos do fluxo, listados abaixo.</desc></svg>
+    </div>
+    <ol class="vaza__list" id="vazaList"></ol>
+  </section>
+
+  <!-- ===== achado ===== -->
+  <section class="achado" id="achado">
+    <div class="sec-head" data-rev>
+      <p class="eyebrow">Os números</p>
+      <h2 class="h2">Pedidos recebidos por horário <b>e faltas ou trocas</b></h2>
+    </div>
+
+    <div class="charts" data-rev>
+      <figure class="chart" id="chartChegada">
+        <figcaption><b>Quando os pedidos chegam</b><span>% dos 7.213 pedidos, por faixa de horário</span></figcaption>
+        <div class="chart__plot"></div>
+      </figure>
+      <figure class="chart" id="chartFalha">
+        <figcaption><b>Quantos chegam com falta ou troca</b><span>% dos pedidos de cada faixa</span></figcaption>
+        <div class="chart__plot"></div>
+      </figure>
+    </div>
+    <p class="chart__note"><span class="src src--dado">Planilha de pedidos (19/10 a 14/11)</span> O último pedido chegou à 1h23. O Josué sai para o CEASA às 3h.</p>
+    <details class="tabela">
+      <summary>Ver os números em tabela</summary>
+      <table id="tabFaixas"><thead><tr><th>Faixa</th><th>Pedidos</th><th>% do total</th><th>% com falta ou troca</th></tr></thead><tbody></tbody></table>
+    </details>
+
+    <div class="dinheiro" data-rev>
+      <h3>Quanto isso custa por mês</h3>
+      <div class="money" id="money"></div>
+      <p class="chart__note">
+        <span class="src src--dado">Controle de descarte</span>
+        <span class="src src--dado">Relatório de abatimentos</span>
+        <span class="src src--fala">Entrevista · Cláudia</span>
+        A perda foi projetada para o mês a partir de 24 dias de controle de descarte.
+      </p>
+    </div>
+
+    <div class="achado__fb" id="fbAchado"></div>
+  </section>
+
+  <!-- ===== feedback geral ===== -->
+  <section class="fim" id="fechar">
+    <div class="fim__card" data-rev>
+      <p class="eyebrow">Para fechar</p>
+      <h2 class="h2">No geral, este fluxo <b>representa a Colheita?</b></h2>
+      <form id="geral" novalidate>
+        <fieldset class="escala">
+          <legend class="sr">Avaliação geral</legend>
+          <label><input type="radio" name="voto" value="sim"><span>Representa bem</span></label>
+          <label><input type="radio" name="voto" value="parcial"><span>Em parte</span></label>
+          <label><input type="radio" name="voto" value="nao"><span>Não representa</span></label>
+        </fieldset>
+        <label class="campo">O que ficou faltando ou está errado?
+          <textarea name="comentario" rows="4" maxlength="2000" placeholder="Ex.: o Biu não monta lista por rota, ele separa por cliente…"></textarea>
+        </label>
+        <p class="fim__resumo" id="fimResumo"></p>
+        <button class="cta" type="submit">Enviar para a equipe</button>
+        <p class="fim__ok" id="fimOk" hidden>Recebemos. Obrigado por revisar o fluxo com a gente.</p>
+      </form>
+    </div>
+    <img class="fim__blob" src="assets/blob-teal.webp" alt="" aria-hidden="true">
+    <footer class="rodape">
+      <img src="assets/citi.png" alt="CITi">
+      <p>Discovery Enterprise · Colheita Distribuidora · Equipe Coentro<br>Fluxo AS-IS montado com entrevistas e planilhas de outubro e novembro de 2026.</p>
+    </footer>
+  </section>
+</main>
+
+<!-- ===== respostas (equipe) ===== -->
+<section class="resp" id="respostas" hidden>
+  <div class="resp__head">
+    <h1 class="h2">Respostas <b>do cliente</b></h1>
+    <form id="chaveForm" class="resp__chave">
+      <label class="sr" for="chave">Chave de acesso</label>
+      <input id="chave" type="password" placeholder="Chave de acesso" autocomplete="off">
+      <button class="cta cta--sm" type="submit">Ver</button>
+    </form>
+  </div>
+  <p class="resp__msg" id="respMsg"></p>
+  <div id="respLista"></div>
+</section>
+
+<dialog class="quem" id="quem">
+  <form method="dialog" id="quemForm">
+    <h2>Quem está lendo?</h2>
+    <p>Assim a equipe sabe de quem é cada comentário.</p>
+    <div class="quem__chips" id="quemChips"></div>
+    <label class="campo" id="quemOutro" hidden>Seu nome e função
+      <input name="nome" maxlength="60" placeholder="Ex.: Neto, ajudante de compras">
+    </label>
+    <div class="quem__acoes">
+      <button class="cta cta--sm" value="ok">Continuar</button>
+      <button class="link" value="cancel" formnovalidate>Prefiro não dizer</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="tip" id="tip" role="tooltip" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="aviso" id="aviso" hidden></div>
+
+<script src="dados.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
