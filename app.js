@@ -758,7 +758,7 @@
     el.hidden = false;
     el.addEventListener('click', fim);
     addEventListener('keydown', fim, {once: true});
-    setTimeout(fim, 2900);
+    setTimeout(fim, 3700);
   }
 
   // ---------- início ----------
