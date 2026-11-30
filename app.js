@@ -27,7 +27,9 @@
   let modo = 'previa';
 
   async function post(item) {
-    const r = await fetch('api/feedback', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(item)});
+    const headers = {'Content-Type': 'application/json'};
+    if (sessao && sessao.token) headers.Authorization = 'Bearer ' + sessao.token;
+    const r = await fetch('api/feedback', {method: 'POST', headers, body: JSON.stringify(item)});
     if (!r.ok) throw new Error(String(r.status));
   }
 
@@ -85,67 +87,100 @@
     toastT = setTimeout(() => t.classList.remove('is-on'), 2600);
   }
 
-  // ---------- quem está lendo ----------
-  const LEITORES = [['Alex', 'Direção'], ['Patrícia', 'Comercial'], ['Josué', 'Compras'], ['Cláudia', 'Financeiro'], ['Biu', 'Galpão'],
-    ...(RODADA === 'cliente' ? [] : [['Equipe CITi', 'Validação']]), ['Outra pessoa', '']];
-  const pedeNome = i => i === LEITORES.length - 1 || LEITORES[i][0] === 'Equipe CITi';
-  let depoisQuem = null;
-  let escolhido = null;
+  // ---------- sessão ----------
+  const LS_SESSAO = 'colheita-asis:sessao';
+  let sessao = null;
+  try { sessao = JSON.parse(localStorage.getItem(LS_SESSAO)); } catch { sessao = null; }
+  if (!sessao || !sessao.token || sessao.exp < Date.now()) sessao = null;
+  const ehAdmin = () => sessao && sessao.perfil === 'admin';
 
   function rotuloLeitor() {
-    const b = $('#leitorBtn');
-    if (st.leitor && st.leitor.nome) {
-      b.textContent = st.leitor.papel ? `${st.leitor.nome} · ${st.leitor.papel}` : st.leitor.nome;
-      b.classList.add('is-set');
-    } else {
-      b.textContent = 'Quem está lendo?';
-      b.classList.remove('is-set');
-    }
+    const logado = Boolean(sessao);
+    $('#usuario').hidden = !logado;
+    $('#sair').hidden = !logado;
+    if (!logado) return;
+    $('#usuarioNome').innerHTML = `${esc(sessao.nome)}<small>${esc(sessao.papel)}</small>`;
+    $('#usuarioAv').textContent = sessao.perfil === 'admin' ? 'C' : sessao.nome[0];
+    $('#usuario').classList.toggle('usuario--admin', ehAdmin());
   }
 
-  function abrirQuem(cb) {
-    depoisQuem = cb || null;
-    escolhido = st.leitor ? LEITORES.findIndex(l => l[0] === st.leitor.nome) : -1;
-    $('#quemChips').innerHTML = LEITORES.map(([n, p], i) =>
-      `<button type="button" data-i="${i}" aria-pressed="${i === escolhido}">${esc(n)}${p ? `<small>${esc(p)}</small>` : ''}</button>`).join('');
-    $('#quemOutro').hidden = !(escolhido >= 0 && pedeNome(escolhido)) && !(st.leitor && escolhido === -1);
-    if (st.leitor && escolhido === -1) {
-      $('#quemOutro').hidden = false;
-      $('#quemForm').nome.value = st.leitor.nome;
-      escolhido = LEITORES.length - 1;
-    }
-    $('#quem').showModal();
-  }
-
-  $('#quemChips').addEventListener('click', e => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    escolhido = Number(b.dataset.i);
-    $$('#quemChips button').forEach(x => x.setAttribute('aria-pressed', x === b));
-    const outro = pedeNome(escolhido);
-    $('#quemOutro').hidden = !outro;
-    if (outro) $('#quemForm').nome.focus();
-  });
-
-  $('#quem').addEventListener('close', () => {
-    const ok = $('#quem').returnValue === 'ok';
-    if (ok && escolhido >= 0) {
-      const ultimo = escolhido === LEITORES.length - 1;
-      const nome = pedeNome(escolhido) ? $('#quemForm').nome.value.trim() : LEITORES[escolhido][0];
-      if (nome) st.leitor = {nome, papel: ultimo ? '' : LEITORES[escolhido][1]};
-    }
-    if (!ok) st.pulou = true;
+  let iniciado = false;
+  function desbloquear() {
+    st.leitor = {nome: sessao.nome, papel: sessao.papel};
     salvar();
+    document.body.classList.remove('travado');
+    $('#entrada').hidden = true;
     rotuloLeitor();
-    const cb = depoisQuem; depoisQuem = null;
-    if (cb) cb();
-  });
-  $('#leitorBtn').addEventListener('click', () => abrirQuem());
-
-  function comLeitor(cb) {
-    if (st.leitor || st.pulou) return cb();
-    abrirQuem(cb);
+    rota();
+    if (!iniciado) { iniciado = true; animarHeroi(); }
   }
+
+  function sair() {
+    try { localStorage.removeItem(LS_SESSAO); } catch { /* sem armazenamento */ }
+    sessao = null;
+    location.hash = '';
+    location.reload();
+  }
+  $('#sair').addEventListener('click', sair);
+
+  const ERROS = {
+    senha: 'Senha incorreta. Confira e tente de novo.',
+    usuario: 'Escolha um perfil.',
+    tentativas: 'Muitas tentativas seguidas. Espere alguns minutos.',
+    sem_segredo: 'O servidor ainda não está configurado para login.',
+    sem_senha: 'As senhas ainda não foram configuradas no Vercel.',
+  };
+
+  function erroLogin(msg) {
+    $('#loginErro').textContent = msg;
+    const f = $('#loginForm');
+    f.classList.remove('treme'); void f.offsetWidth; f.classList.add('treme');
+  }
+
+  $('#loginForm').addEventListener('change', e => {
+    if (e.target.name === 'usuario') { $('#loginErro').textContent = ''; $('#senha').focus(); }
+  });
+
+  $('#olho').addEventListener('click', () => {
+    const inp = $('#senha'), ver = inp.type === 'password';
+    inp.type = ver ? 'text' : 'password';
+    $('#olho').setAttribute('aria-pressed', ver);
+    $('#olho').setAttribute('aria-label', ver ? 'Esconder senha' : 'Mostrar senha');
+  });
+
+  $('#loginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const usuario = e.currentTarget.usuario.value;
+    const senha = $('#senha').value;
+    if (!usuario) return erroLogin(ERROS.usuario);
+    if (!senha) { $('#senha').focus(); return erroLogin('Digite a senha.'); }
+    const btn = $('#entrarBtn');
+    btn.disabled = true;
+    $('#loginErro').textContent = '';
+    try {
+      const r = await fetch('api/login', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({usuario, senha})});
+      let j = {};
+      try { j = await r.json(); } catch { throw new Error('sem_api'); }
+      if (!r.ok || !j.ok) return erroLogin(ERROS[j.reason] || 'Não foi possível entrar agora.');
+      sessao = {token: j.token, usuario: j.usuario, nome: j.nome, papel: j.papel, perfil: j.perfil, exp: Date.now() + 6.5 * 864e5};
+      try { localStorage.setItem(LS_SESSAO, JSON.stringify(sessao)); } catch { /* fica só nesta aba */ }
+      $('#senha').value = '';
+      $('#entrada').classList.add('saindo');
+      setTimeout(desbloquear, reduce ? 0 : 450);
+    } catch {
+      erroLogin('O login só funciona no site publicado.');
+      $('#semLogin').hidden = false;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('#semLogin').addEventListener('click', () => {
+    sessao = {token: '', usuario: 'previa', nome: 'Prévia', papel: 'sem login', perfil: 'previa', exp: Date.now() + 36e5};
+    desbloquear();
+  });
+
+  function comLeitor(cb) { cb(); }
 
   // ---------- relógio ----------
   const RAIO = {1: 176, 2: 154, 3: 132, 4: 110};
@@ -517,25 +552,37 @@
 
   // ---------- respostas da equipe ----------
   function rota() {
+    if (!sessao) return;
     const resp = location.hash === '#respostas';
     $('#respostas').hidden = !resp;
     $('#app').hidden = resp;
-    $('.top__right').hidden = resp;
-    if (resp) { $('#aviso').hidden = true; $('#chave').focus(); scrollTo(0, 0); }
+    $('#btnResp').hidden = !ehAdmin() || resp;
+    $('#btnFluxo').hidden = !resp;
+    $('#chaveForm').hidden = ehAdmin();
+    if (!resp) return;
+    $('#aviso').hidden = true;
+    scrollTo(0, 0);
+    if (ehAdmin()) carregarRespostas(); else $('#chave').focus();
   }
-  addEventListener('hashchange', rota);
 
-  $('#chaveForm').addEventListener('submit', async e => {
-    e.preventDefault();
+  async function carregarRespostas(chave) {
     const msg = $('#respMsg');
     msg.textContent = 'Buscando…';
     try {
-      const r = await fetch('api/feedback?chave=' + encodeURIComponent($('#chave').value), {cache: 'no-store'});
-      if (r.status === 401) { msg.textContent = 'Chave incorreta.'; return; }
+      const headers = ehAdmin() ? {Authorization: 'Bearer ' + sessao.token} : {};
+      const q = chave ? '?chave=' + encodeURIComponent(chave) : '';
+      const r = await fetch('api/feedback' + q, {cache: 'no-store', headers});
+      if (r.status === 401) { msg.textContent = ehAdmin() ? 'Sua sessão expirou. Saia e entre de novo.' : 'Chave incorreta.'; return; }
       const j = await r.json();
       if (!j.ok) { msg.textContent = 'O banco não respondeu: ' + (j.reason || r.status); return; }
       mostrarRespostas(j.itens || []);
     } catch { msg.textContent = 'Não foi possível falar com o servidor. Esta tela só funciona no site publicado.'; }
+  }
+  addEventListener('hashchange', rota);
+
+  $('#chaveForm').addEventListener('submit', e => {
+    e.preventDefault();
+    carregarRespostas($('#chave').value);
   });
 
   let todos = [];
@@ -621,6 +668,41 @@
     });
   }, {passive: true});
 
+
+  // ---------- tela de entrada ----------
+  function montarEntrada() {
+    let svg = '';
+    for (const r of [80, 140, 200, 240]) svg += `<circle class="rd-ring" r="${r}"/>`;
+    for (let i = 0; i < 24; i++) {
+      const major = i % 3 === 0, [x1, y1] = pt(major ? 228 : 234, i), [x2, y2] = pt(240, i);
+      svg += `<line class="rd-tick${major ? ' is-major' : ''}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+      if (major) { const [x, y] = pt(254, i); svg += `<text class="rd-hr" x="${x}" y="${y}">${i}h</text>`; }
+    }
+    svg += `<path class="rd-janela" d="${arco(200, 15, 25.5)}"/>`;
+    // um ponto por pedido, distribuídos pelas faixas reais de horário da planilha
+    const faixas = [[15, 22], [22, 23], [23, 24], [24, 25], [25, 25.5]];
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    FAIXAS.forEach((f, i) => {
+      const n = Math.round(f.pct * 1.1);
+      for (let k = 0; k < n; k++) {
+        const h = faixas[i][0] + rnd() * (faixas[i][1] - faixas[i][0]);
+        const r = 60 + rnd() * 160;
+        const [x, y] = pt(r, h);
+        const atraso = -((24 - ((h * 15) % 360) / 15) / 24) * 6;
+        svg += `<circle class="rd-blip" cx="${x}" cy="${y}" r="${(2 + rnd() * 2.5).toFixed(1)}" style="animation-delay:${atraso.toFixed(2)}s"/>`;
+      }
+    });
+    const [mx, my] = pt(240, 27);
+    svg += `<circle class="rd-marca" cx="${mx}" cy="${my}" r="7"/><circle class="rd-pulso" cx="${mx}" cy="${my}" r="7"/>`;
+    svg += `<text class="rd-rot" x="${mx - 18}" y="${my + 5}">3h · Josué sai</text>`;
+    $('#radarSvg').innerHTML = svg;
+
+    const fatos = ['~300 pedidos por noite', '420 clientes', '6 vendedores', '1 grupo de WhatsApp', '14 caminhões', '4 blocos', '23 etapas', '8 dores'];
+    const linha = fatos.map(f => `<span>${esc(f)}</span>`).join('');
+    $('#faixa').innerHTML = linha + linha;
+  }
+
   // ---------- início ----------
   montarLegenda();
   montarFluxo();
@@ -628,10 +710,10 @@
   montarAchado();
   Object.keys({...st.votos, ...st.respostas}).forEach(pintar);
   progresso();
-  rotuloLeitor();
   $('#rascunho').hidden = RODADA === 'cliente';
-  animarHeroi();
+  montarEntrada();
   observar();
-  rota();
   ping();
+  if (sessao) desbloquear();
+  else { rotuloLeitor(); $('#entrada').hidden = false; }
 })();

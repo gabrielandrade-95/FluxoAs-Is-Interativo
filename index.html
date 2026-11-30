@@ -10,13 +10,63 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="estilo.css">
 </head>
-<body>
+<body class="travado">
 
 <div class="bg" aria-hidden="true">
   <div class="bg__glow"></div>
   <div class="bg__dots"></div>
   <div class="bg__stars"></div>
 </div>
+
+<!-- ===== entrada ===== -->
+<section class="entrada" id="entrada" aria-label="Entrar">
+  <div class="entrada__arte">
+    <div class="entrada__topo">
+      <img src="assets/citi.png" alt="CITi" class="entrada__logo">
+      <span class="entrada__tag">Discovery Enterprise · CITi × Colheita</span>
+    </div>
+    <div class="entrada__txt">
+      <h1 class="entrada__titulo">Uma noite<b>na Colheita</b></h1>
+      <p class="entrada__lede">O caminho de um pedido, da tabela de preços das 15h ao fechamento do mês. Entre com o seu perfil para revisar o fluxo com a gente.</p>
+    </div>
+    <div class="radar" aria-hidden="true">
+      <svg viewBox="-260 -260 520 520" id="radarSvg"></svg>
+      <div class="radar__sweep"></div>
+    </div>
+    <img class="entrada__blob" src="assets/blob-teal.webp" alt="" aria-hidden="true">
+    <div class="faixa" aria-hidden="true"><div class="faixa__in" id="faixa"></div></div>
+  </div>
+
+  <div class="entrada__lado">
+    <form class="login" id="loginForm" novalidate>
+      <h2>Entrar</h2>
+      <p class="login__sub">Escolha o seu perfil.</p>
+      <fieldset class="perfis">
+        <legend>Colheita</legend>
+        <label class="perfil"><input type="radio" name="usuario" value="alex"><span class="perfil__av">A</span><span><b>Alex</b><small>Direção</small></span></label>
+        <label class="perfil"><input type="radio" name="usuario" value="patricia"><span class="perfil__av">P</span><span><b>Patrícia</b><small>Comercial</small></span></label>
+        <label class="perfil"><input type="radio" name="usuario" value="josue"><span class="perfil__av">J</span><span><b>Josué</b><small>Compras</small></span></label>
+        <label class="perfil"><input type="radio" name="usuario" value="claudia"><span class="perfil__av">C</span><span><b>Cláudia</b><small>Financeiro</small></span></label>
+      </fieldset>
+      <fieldset class="perfis perfis--citi">
+        <legend>CITi</legend>
+        <label class="perfil perfil--admin"><input type="radio" name="usuario" value="admin"><span class="perfil__av"><img src="assets/citi.png" alt=""></span><span><b>AdminCITi</b><small>Equipe do projeto · vê as respostas</small></span></label>
+      </fieldset>
+      <label class="campo" for="senha">Senha</label>
+      <div class="senha">
+        <input id="senha" name="senha" type="password" autocomplete="current-password" maxlength="200">
+        <button type="button" class="senha__olho" id="olho" aria-label="Mostrar senha" aria-pressed="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+      <p class="login__erro" id="loginErro" role="alert"></p>
+      <button class="cta login__btn" type="submit" id="entrarBtn">Entrar
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+      <button class="link" type="button" id="semLogin" hidden>Abrir a prévia sem login</button>
+    </form>
+  </div>
+</section>
 
 <header class="top">
   <span class="top__prog" id="prog" aria-hidden="true"></span>
@@ -28,7 +78,10 @@
   <div class="top__right">
     <span class="rascunho" id="rascunho" hidden title="Versão para validação interna. Troque RODADA para 'cliente' em dados.js antes de enviar ao Alex.">Rascunho · validação da equipe</span>
     <span class="mini" id="mini" aria-hidden="true"><i></i><b id="miniHora">15:00</b><span id="miniBloco">Bloco 1</span></span>
-    <button class="leitor" id="leitorBtn" type="button">Quem está lendo?</button>
+    <a class="topbtn" id="btnResp" href="#respostas" hidden>Respostas</a>
+    <a class="topbtn" id="btnFluxo" href="#inicio" hidden>Ver o fluxo</a>
+    <span class="usuario" id="usuario"><i id="usuarioAv"></i><span id="usuarioNome"></span></span>
+    <button class="topbtn topbtn--sair" id="sair" type="button">Sair</button>
   </div>
 </header>
 
@@ -185,7 +238,7 @@
 <section class="resp" id="respostas" hidden>
   <div class="resp__head">
     <h1 class="h2">Respostas <b>do cliente</b></h1>
-    <form id="chaveForm" class="resp__chave">
+    <form id="chaveForm" class="resp__chave" hidden>
       <label class="sr" for="chave">Chave de acesso</label>
       <input id="chave" type="password" placeholder="Chave de acesso" autocomplete="off">
       <button class="cta cta--sm" type="submit">Ver</button>
@@ -195,20 +248,6 @@
   <div id="respLista"></div>
 </section>
 
-<dialog class="quem" id="quem">
-  <form method="dialog" id="quemForm">
-    <h2>Quem está lendo?</h2>
-    <p>Assim a equipe sabe de quem é cada comentário.</p>
-    <div class="quem__chips" id="quemChips"></div>
-    <label class="campo" id="quemOutro" hidden>Seu nome e função
-      <input name="nome" maxlength="60" placeholder="Ex.: Neto, ajudante de compras">
-    </label>
-    <div class="quem__acoes">
-      <button class="cta cta--sm" value="ok">Continuar</button>
-      <button class="link" value="cancel" formnovalidate>Prefiro não dizer</button>
-    </div>
-  </form>
-</dialog>
 
 <div class="tip" id="tip" role="tooltip" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>

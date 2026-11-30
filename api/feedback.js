@@ -1,5 +1,6 @@
 import {timingSafeEqual} from 'node:crypto';
 import {pipeline, temBanco} from '../lib/redis.js';
+import {tokenDaRequisicao} from '../lib/auth.js';
 
 const CHAVE = 'colheita:asis:feedback';
 const MAX_ITENS = 5000;
@@ -43,6 +44,8 @@ export default async function handler(req, res) {
   }
   const item = limpar(corpo);
   if (!item) return res.status(400).json({ok: false, reason: 'invalido'});
+  const sessao = tokenDaRequisicao(req);
+  if (sessao) item.leitor = {nome: sessao.nome, papel: sessao.papel};
 
   try {
     await pipeline([['LPUSH', CHAVE, JSON.stringify(item)], ['LTRIM', CHAVE, 0, MAX_ITENS - 1]]);
@@ -56,8 +59,10 @@ async function listar(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.query?.ping !== undefined) return res.status(200).json({ok: true, banco: temBanco()});
 
+  const sessao = tokenDaRequisicao(req);
   const segredo = process.env.RESULTS_KEY;
-  if (!segredo || !mesmaChave(req.query?.chave || '', segredo)) return res.status(401).json({ok: false, reason: 'chave'});
+  const porChave = segredo && mesmaChave(req.query?.chave || '', segredo);
+  if (sessao?.perfil !== 'admin' && !porChave) return res.status(401).json({ok: false, reason: 'chave'});
   if (!temBanco()) return res.status(503).json({ok: false, reason: 'sem_banco'});
 
   try {
