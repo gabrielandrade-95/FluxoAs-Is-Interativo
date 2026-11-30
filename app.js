@@ -614,7 +614,8 @@
     };
     let s = `<div class="rs"><div><b>${pessoas}</b><span>${pessoas === 1 ? 'pessoa' : 'pessoas'}</span></div><div><b>${votos.filter(v => v.voto === 'sim').length}</b><span>“faz sentido”</span></div>
       <div><b>${votos.filter(v => v.voto === 'nao').length}</b><span>“não é bem assim”</span></div><div><b>${coms.length}</b><span>comentários e respostas</span></div></div>
-      <button class="cta cta--sm" id="baixar" type="button">Baixar tudo (JSON)</button>`;
+      <div class="resp__baixar"><button class="cta cta--sm" id="baixar" type="button">Baixar planilha (.xlsx)</button>
+      <button class="link" id="baixarJson" type="button">ou em JSON</button></div>`;
     s += `<div class="rgrupo"><h2>Visão geral</h2>${linha('geral', 'O fluxo representa a Colheita?', '') || '<p class="resp__msg">Sem respostas ainda.</p>'}${linha('achado', 'Gráficos de pedidos e faltas', 'gráficos')}</div>`;
     for (const b of BLOCOS) {
       const ls = ETAPAS.filter(e => e.b === b.n && e.tipo !== 'decisao').map(e => linha(e.id, e.titulo, e.tipo === 'validar' ? 'a confirmar' : e.id)).join('');
@@ -624,14 +625,87 @@
     $('#respMsg').textContent = `${itens.length} registros nesta rodada.`;
     $('#respLista').innerHTML = (rodadas.length ? sel : '') + s;
     $('#rodadaSel') && $('#rodadaSel').addEventListener('change', () => mostrarRespostas(todos));
-    $('#baixar').addEventListener('click', () => {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([JSON.stringify(itens, null, 2)], {type: 'application/json'}));
-      a.download = `respostas-asis-colheita-${atual}.json`;
-      a.click();
-    });
+    const nome = `respostas-asis-colheita-${atual}`;
+    $('#baixar').addEventListener('click', () => baixarPlanilha(itens, votos, nome));
+    $('#baixarJson').addEventListener('click', () => baixar(new Blob([JSON.stringify(itens, null, 2)], {type: 'application/json'}), nome + '.json'));
   }
 
+
+  function baixar(blob, nome) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = nome;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  const VOTO = {sim: 'Faz sentido', nao: 'Não é bem assim', parcial: 'Em parte'};
+  const TIPO = {etapa: 'Etapa', validar: 'A confirmar', geral: 'Avaliação geral'};
+  const tituloDe = id => id === 'geral' ? 'O fluxo representa a Colheita?' : id === 'achado' ? 'Gráficos de pedidos e faltas' : (byId[id] ? byId[id].titulo : id);
+  const blocoDe = id => byId[id] ? `Bloco ${byId[id].b} · ${BLOCOS[byId[id].b - 1].titulo}` : 'Visão geral';
+
+  function linhasPlanilha(itens, votos) {
+    const respostas = [...itens].reverse().map(i => ({
+      'Data e hora': i.em ? new Date(i.em).toLocaleString('pt-BR') : '',
+      'Pessoa': i.leitor && i.leitor.nome || 'Sem nome',
+      'Função': i.leitor && i.leitor.papel || '',
+      'Bloco': blocoDe(i.etapa),
+      'Etapa': tituloDe(i.etapa),
+      'Código': i.etapa,
+      'Tipo': TIPO[i.tipo] || i.tipo,
+      'Voto': VOTO[i.voto] || '',
+      'Comentário': i.comentario || '',
+      'Rodada': i.rodada || '',
+    }));
+    const ids = ['geral', 'achado', ...ETAPAS.filter(e => e.tipo !== 'decisao').map(e => e.id)];
+    const resumo = ids.map(id => {
+      const v = votos.filter(x => x.etapa === id);
+      return {
+        'Bloco': blocoDe(id), 'Etapa': tituloDe(id), 'Código': id,
+        'Faz sentido': v.filter(x => x.voto === 'sim').length,
+        'Não é bem assim': v.filter(x => x.voto === 'nao').length,
+        'Em parte': v.filter(x => x.voto === 'parcial').length,
+        'Comentários': itens.filter(x => x.etapa === id && x.comentario).length,
+      };
+    }).filter(r => r['Faz sentido'] + r['Não é bem assim'] + r['Em parte'] + r['Comentários'] > 0);
+    return {respostas, resumo};
+  }
+
+  let xlsxPronto = null;
+  const carregarXlsx = () => xlsxPronto || (xlsxPronto = new Promise((ok, erro) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    sc.onload = () => ok(window.XLSX);
+    sc.onerror = () => { xlsxPronto = null; erro(new Error('xlsx')); };
+    document.head.appendChild(sc);
+  }));
+
+  async function baixarPlanilha(itens, votos, nome) {
+    const {respostas, resumo} = linhasPlanilha(itens, votos);
+    const btn = $('#baixar');
+    btn.disabled = true;
+    try {
+      const X = await carregarXlsx();
+      const wb = X.utils.book_new();
+      const aba = (linhas, cab, larguras) => {
+        const ws = X.utils.json_to_sheet(linhas, {header: cab});
+        ws['!cols'] = larguras.map(w => ({wch: w}));
+        return ws;
+      };
+      X.utils.book_append_sheet(wb, aba(resumo, ['Bloco', 'Etapa', 'Código', 'Faz sentido', 'Não é bem assim', 'Em parte', 'Comentários'], [34, 46, 9, 12, 16, 10, 12]), 'Resumo por etapa');
+      X.utils.book_append_sheet(wb, aba(respostas, ['Data e hora', 'Pessoa', 'Função', 'Bloco', 'Etapa', 'Código', 'Tipo', 'Voto', 'Comentário', 'Rodada'], [19, 14, 14, 34, 46, 9, 15, 17, 70, 10]), 'Todas as respostas');
+      X.writeFile(wb, nome + '.xlsx');
+    } catch {
+      const cab = Object.keys(respostas[0] || {'Data e hora': ''});
+      const cel = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const csv = [cab.map(cel).join(';'), ...respostas.map(r => cab.map(c => cel(r[c])).join(';'))].join('\r\n');
+      baixar(new Blob(['\ufeff' + csv], {type: 'text/csv;charset=utf-8'}), nome + '.csv');
+      toast('Baixei em CSV, que também abre no Excel.');
+    } finally {
+      btn.disabled = false;
+    }
+  }
 
   // ---------- números que contam ----------
   function contar(el) {
@@ -669,38 +743,22 @@
   }, {passive: true});
 
 
-  // ---------- tela de entrada ----------
-  function montarEntrada() {
-    let svg = '';
-    for (const r of [80, 140, 200, 240]) svg += `<circle class="rd-ring" r="${r}"/>`;
-    for (let i = 0; i < 24; i++) {
-      const major = i % 3 === 0, [x1, y1] = pt(major ? 228 : 234, i), [x2, y2] = pt(240, i);
-      svg += `<line class="rd-tick${major ? ' is-major' : ''}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
-      if (major) { const [x, y] = pt(254, i); svg += `<text class="rd-hr" x="${x}" y="${y}">${i}h</text>`; }
-    }
-    svg += `<path class="rd-janela" d="${arco(200, 15, 25.5)}"/>`;
-    // um ponto por pedido, distribuídos pelas faixas reais de horário da planilha
-    const faixas = [[15, 22], [22, 23], [23, 24], [24, 25], [25, 25.5]];
-    let seed = 7;
-    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    FAIXAS.forEach((f, i) => {
-      const n = Math.round(f.pct * 1.1);
-      for (let k = 0; k < n; k++) {
-        const h = faixas[i][0] + rnd() * (faixas[i][1] - faixas[i][0]);
-        const r = 60 + rnd() * 160;
-        const [x, y] = pt(r, h);
-        const atraso = -((24 - ((h * 15) % 360) / 15) / 24) * 6;
-        svg += `<circle class="rd-blip" cx="${x}" cy="${y}" r="${(2 + rnd() * 2.5).toFixed(1)}" style="animation-delay:${atraso.toFixed(2)}s"/>`;
-      }
-    });
-    const [mx, my] = pt(240, 27);
-    svg += `<circle class="rd-marca" cx="${mx}" cy="${my}" r="7"/><circle class="rd-pulso" cx="${mx}" cy="${my}" r="7"/>`;
-    svg += `<text class="rd-rot" x="${mx - 18}" y="${my + 5}">3h · Josué sai</text>`;
-    $('#radarSvg').innerHTML = svg;
-
-    const fatos = ['~300 pedidos por noite', '420 clientes', '6 vendedores', '1 grupo de WhatsApp', '14 caminhões', '4 blocos', '23 etapas', '8 dores'];
-    const linha = fatos.map(f => `<span>${esc(f)}</span>`).join('');
-    $('#faixa').innerHTML = linha + linha;
+  // ---------- abertura com a logo ----------
+  function abertura(depois) {
+    const el = $('#intro');
+    if (reduce) { el.remove(); return depois(); }
+    let feito = false;
+    const fim = () => {
+      if (feito) return;
+      feito = true;
+      el.classList.add('is-out');
+      depois();
+      setTimeout(() => el.remove(), 700);
+    };
+    el.hidden = false;
+    el.addEventListener('click', fim);
+    addEventListener('keydown', fim, {once: true});
+    setTimeout(fim, 2900);
   }
 
   // ---------- início ----------
@@ -711,9 +769,12 @@
   Object.keys({...st.votos, ...st.respostas}).forEach(pintar);
   progresso();
   $('#rascunho').hidden = RODADA === 'cliente';
-  montarEntrada();
   observar();
   ping();
-  if (sessao) desbloquear();
-  else { rotuloLeitor(); $('#entrada').hidden = false; }
+  if (sessao) { $('#intro').remove(); desbloquear(); }
+  else {
+    rotuloLeitor();
+    $('#entrada').hidden = true;
+    abertura(() => { $('#entrada').hidden = false; });
+  }
 })();
