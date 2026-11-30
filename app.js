@@ -69,6 +69,7 @@
       const r = await fetch('api/feedback?ping=1', {cache: 'no-store'});
       const j = await r.json();
       modo = j.banco ? 'online' : 'sem_banco';
+      if (j.corte && j.corte !== st.corte) limparLocal(j.corte);
     } catch { modo = 'previa'; }
     const av = $('#aviso');
     if (modo === 'online') { av.hidden = true; flush(); return; }
@@ -76,6 +77,25 @@
     av.textContent = modo === 'previa'
       ? 'Prévia: as respostas ficam só neste navegador e ainda não chegam à equipe.'
       : 'O site está no ar, mas o banco de respostas ainda não foi ligado no Vercel.';
+  }
+
+  // depois que o admin zera, as marcações antigas deste navegador também somem
+  function limparLocal(corte) {
+    const tinha = Object.keys({...st.votos, ...st.respostas}).length > 0;
+    st.corte = corte;
+    st.votos = {};
+    st.respostas = {};
+    salvar();
+    $$('.fb').forEach(fb => {
+      $$('.vb', fb).forEach(b => b.setAttribute('aria-pressed', 'false'));
+      $$('textarea', fb).forEach(t => { t.value = ''; });
+      $$('.fb__salvo', fb).forEach(x => { x.textContent = ''; });
+      const mais = $('.fb__mais', fb), com = $('[data-acao="abrir"]', fb);
+      if (fb.dataset.kind === 'etapa' && mais) mais.hidden = true;
+      if (com) com.hidden = true;
+    });
+    progresso();
+    if (tinha) toast('A equipe começou uma nova rodada de respostas.');
   }
 
   let toastT;
@@ -575,10 +595,58 @@
       if (r.status === 401) { msg.textContent = ehAdmin() ? 'Sua sessão expirou. Saia e entre de novo.' : 'Chave incorreta.'; return; }
       const j = await r.json();
       if (!j.ok) { msg.textContent = 'O banco não respondeu: ' + (j.reason || r.status); return; }
+      corteAtual = j.corte || null;
+      ocultos = j.ocultos || 0;
       mostrarRespostas(j.itens || []);
     } catch { msg.textContent = 'Não foi possível falar com o servidor. Esta tela só funciona no site publicado.'; }
   }
   addEventListener('hashchange', rota);
+
+  let corteAtual = null, ocultos = 0;
+
+  async function acaoAdmin(acao) {
+    const r = await fetch('api/admin', {method: 'POST', headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + sessao.token}, body: JSON.stringify({acao})});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.reason || String(r.status));
+    return j;
+  }
+
+  function barraZerar() {
+    if (!ehAdmin()) return '';
+    const quando = corteAtual ? new Date(corteAtual).toLocaleString('pt-BR', {dateStyle: 'short', timeStyle: 'short'}) : '';
+    const info = corteAtual
+      ? `Contando respostas desde <b>${esc(quando)}</b>.${ocultos ? ` ${ocultos} ${ocultos === 1 ? 'resposta anterior está guardada' : 'respostas anteriores estão guardadas'}, fora da planilha.` : ''}`
+      : 'Contando todas as respostas recebidas.';
+    return `<div class="zerar">
+      <p class="zerar__info">${info}</p>
+      <div class="zerar__acoes">
+        <button class="topbtn topbtn--perigo" id="zerar" type="button">Zerar respostas</button>
+        ${corteAtual ? '<button class="link" id="desfazer" type="button">Trazer de volta as respostas anteriores</button>' : ''}
+      </div>
+      <div class="zerar__confirma" id="zerarConfirma" hidden>
+        <p><b>Zerar agora?</b> A tela e a planilha passam a contar só as respostas que chegarem a partir deste momento. As antigas não são apagadas: dá para trazê-las de volta depois.</p>
+        <div class="zerar__acoes"><button class="cta cta--sm cta--perigo" id="zerarSim" type="button">Sim, zerar</button><button class="link" id="zerarNao" type="button">Cancelar</button></div>
+      </div>
+    </div>`;
+  }
+
+  document.addEventListener('click', async e => {
+    const id = e.target.closest('button')?.id;
+    if (id === 'zerar') { $('#zerarConfirma').hidden = false; $('#zerarSim').focus(); }
+    if (id === 'zerarNao') $('#zerarConfirma').hidden = true;
+    if (id !== 'zerarSim' && id !== 'desfazer') return;
+    e.target.disabled = true;
+    try {
+      const j = await acaoAdmin(id === 'zerarSim' ? 'zerar' : 'desfazer');
+      if (j.corte) limparLocal(j.corte); else st.corte = null;
+      salvar();
+      toast(id === 'zerarSim' ? 'Respostas zeradas. A contagem recomeça agora.' : 'As respostas anteriores voltaram.');
+      carregarRespostas();
+    } catch (err) {
+      toast('Não deu certo: ' + err.message);
+      e.target.disabled = false;
+    }
+  });
 
   $('#chaveForm').addEventListener('submit', e => {
     e.preventDefault();
@@ -623,7 +691,7 @@
     }
     const sel = `<label class="resp__rod">Rodada <select id="rodadaSel">${rodadas.map(r => `<option${r === atual ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select></label>`;
     $('#respMsg').textContent = `${itens.length} registros nesta rodada.`;
-    $('#respLista').innerHTML = (rodadas.length ? sel : '') + s;
+    $('#respLista').innerHTML = barraZerar() + (rodadas.length ? sel : '') + s;
     $('#rodadaSel') && $('#rodadaSel').addEventListener('change', () => mostrarRespostas(todos));
     const nome = `respostas-asis-colheita-${atual}`;
     $('#baixar').addEventListener('click', () => baixarPlanilha(itens, votos, nome));

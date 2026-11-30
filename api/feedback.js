@@ -3,6 +3,7 @@ import {pipeline, temBanco} from '../lib/redis.js';
 import {tokenDaRequisicao} from '../lib/auth.js';
 
 const CHAVE = 'colheita:asis:feedback';
+export const CHAVE_CORTE = 'colheita:asis:corte';
 const MAX_ITENS = 5000;
 const MAX_CORPO = 6000;
 const TIPOS = new Set(['etapa', 'validar', 'geral']);
@@ -57,7 +58,11 @@ export default async function handler(req, res) {
 
 async function listar(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  if (req.query?.ping !== undefined) return res.status(200).json({ok: true, banco: temBanco()});
+  if (req.query?.ping !== undefined) {
+    let corte = null;
+    if (temBanco()) { try { [corte] = await pipeline([['GET', CHAVE_CORTE]]); } catch { corte = null; } }
+    return res.status(200).json({ok: true, banco: temBanco(), corte: corte || null});
+  }
 
   const sessao = tokenDaRequisicao(req);
   const segredo = process.env.RESULTS_KEY;
@@ -66,9 +71,10 @@ async function listar(req, res) {
   if (!temBanco()) return res.status(503).json({ok: false, reason: 'sem_banco'});
 
   try {
-    const [lista] = await pipeline([['LRANGE', CHAVE, 0, MAX_ITENS - 1]]);
-    const itens = (lista || []).map(s => { try { return JSON.parse(s); } catch { return null; } }).filter(Boolean);
-    return res.status(200).json({ok: true, itens});
+    const [lista, corte] = await pipeline([['LRANGE', CHAVE, 0, MAX_ITENS - 1], ['GET', CHAVE_CORTE]]);
+    const todos = (lista || []).map(s => { try { return JSON.parse(s); } catch { return null; } }).filter(Boolean);
+    const itens = corte ? todos.filter(i => i.em > corte) : todos;
+    return res.status(200).json({ok: true, itens, corte: corte || null, ocultos: todos.length - itens.length});
   } catch (err) {
     return res.status(502).json({ok: false, reason: err.message});
   }

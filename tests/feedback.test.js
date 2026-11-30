@@ -21,6 +21,7 @@ beforeEach(() => {
     const out = JSON.parse(opt.body).map(([cmd, , v]) => {
       if (cmd === 'LPUSH') { banco.unshift(v); return {result: banco.length}; }
       if (cmd === 'LRANGE') return {result: banco};
+      if (cmd === 'GET') return {result: null};
       return {result: 'OK'};
     });
     return {ok: true, json: async () => out};
@@ -52,7 +53,7 @@ test('recusa listagem sem chave ou com chave errada', async () => {
 test('ping diz se o banco está ligado', async () => {
   const r = resposta();
   await handler({method: 'GET', query: {ping: '1'}}, r);
-  assert.deepEqual(r.body, {ok: true, banco: true});
+  assert.equal(r.body.banco, true);
   delete process.env.KV_REST_API_URL;
   const r2 = resposta();
   await handler({method: 'GET', query: {ping: '1'}}, r2);

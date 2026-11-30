@@ -342,6 +342,16 @@ textarea:focus,input:focus{outline:none;border-color:var(--green)}
 .resp__msg{color:var(--muted)}
 .rs{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0 30px}
 .rs div{padding:16px;border-radius:16px;border:1px solid var(--line);background:var(--card)}
+.zerar{margin:6px 0 24px;padding:16px 18px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.03);display:grid;gap:10px}
+.zerar__info{margin:0;font-size:14px;color:#c3ccc6}
+.zerar__info b{color:var(--text)}
+.zerar__acoes{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.zerar__confirma{display:grid;gap:12px;padding:14px 16px;border-radius:12px;border:1px dashed rgba(255,125,110,.6);background:rgba(255,125,110,.07)}
+.zerar__confirma p{margin:0;font-size:14.5px;color:#f1d6d1}
+.topbtn.topbtn--perigo{border-color:rgba(255,125,110,.55);color:var(--coral)}
+.topbtn.topbtn--perigo:hover{border-color:var(--coral);color:var(--coral);background:rgba(255,125,110,.08)}
+.cta--perigo{background:var(--coral);color:#2a0a05}
+.cta--perigo:hover{box-shadow:0 14px 40px -12px rgba(255,125,110,.7)}
 .resp__baixar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .rs b{display:block;font:600 28px var(--mono)}
 .rs span{font-size:13px;color:var(--muted)}
